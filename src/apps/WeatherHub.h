@@ -54,11 +54,11 @@ inline void drawWeatherHub(const WeatherSnapshot& s, int64_t now) {
     d.drawFastHLine(0,25,240,theme::Primary);
     d.drawFastVLine(119,26,62,theme::Primary);
     if(s.weather.valid) {
-        snprintf(buffer,sizeof(buffer),"%d",int(lroundf(s.weather.temperature)));
+        snprintf(buffer,sizeof(buffer),"%d",shownDegrees(s.weather.temperature));
         text(4,31,buffer,4);
         int unitX=4+int(strlen(buffer))*24;
         d.drawCircle(unitX+2,33,1,theme::Primary);
-        text(unitX+5,34,"F",1,theme::Primary);
+        text(unitX+5,34,temperatureUnit(),1,theme::Primary);
         weatherIcon(79,43,s.weather.code);
         char age[20]; weatherFreshness(s,now,age,sizeof(age));
         char reason[20];
@@ -67,13 +67,13 @@ inline void drawWeatherHub(const WeatherSnapshot& s, int64_t now) {
         text(4,faulted?63:65,condition(s.weather.code));
         if(faulted) text(4,71,reason,1,theme::Error);
         text(4,faulted?80:78,age,1,s.weatherFailed?theme::Error:(!s.online || s.fromDisk || stale(s.weather.updatedAt,now))?theme::Attention:theme::Success);
-        if(s.weather.dailyValid) snprintf(buffer,sizeof(buffer),"High: %dF",int(lroundf(s.weather.high)));
+        if(s.weather.dailyValid) snprintf(buffer,sizeof(buffer),"High: %d%s",shownDegrees(s.weather.high),temperatureUnit());
         else snprintf(buffer,sizeof(buffer),"High: --");
         text(125,30,buffer);
-        if(s.weather.dailyValid) snprintf(buffer,sizeof(buffer),"Low: %dF",int(lroundf(s.weather.low)));
+        if(s.weather.dailyValid) snprintf(buffer,sizeof(buffer),"Low: %d%s",shownDegrees(s.weather.low),temperatureUnit());
         else snprintf(buffer,sizeof(buffer),"Low: --");
         text(125,40,buffer);
-        snprintf(buffer,sizeof(buffer),"Feels: %dF",int(lroundf(s.weather.feelsLike))); text(125,50,buffer);
+        snprintf(buffer,sizeof(buffer),"Feels: %d%s",shownDegrees(s.weather.feelsLike),temperatureUnit()); text(125,50,buffer);
         snprintf(buffer,sizeof(buffer),"Humidity: %d%%",s.weather.humidity); text(125,60,buffer);
         snprintf(buffer,sizeof(buffer),"Wind: %d mph",int(lroundf(s.weather.windSpeed))); text(125,70,buffer);
         text(125,80,windCompass(s.weather.windDirection),1,theme::Primary);
@@ -99,7 +99,7 @@ inline void drawWeatherHub(const WeatherSnapshot& s, int64_t now) {
         } else snprintf(buffer,sizeof(buffer),"--");
         text(x,103,buffer);
         weatherIcon(x+27,101,h.valid?h.code:-1);
-        if(h.valid) snprintf(buffer,sizeof(buffer),"%dF",int(lroundf(h.temperature)));
+        if(h.valid) snprintf(buffer,sizeof(buffer),"%d%s",shownDegrees(h.temperature),temperatureUnit());
         else snprintf(buffer,sizeof(buffer),"--");
         text(x,112,buffer);
     }

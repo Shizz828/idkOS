@@ -1,7 +1,7 @@
 #include <initializer_list>
 #include "../src/apps/WeatherHub.h"
 int main() {
- for(bool twelve:{false,true}){spark::twelveHourClock()=twelve;
+ for(bool celsius:{false,true}) for(bool twelve:{false,true}){spark::twelveHourClock()=twelve;spark::celsiusTemperature()=celsius;
 
  spark::WeatherSnapshot s;
  spark::drawWeatherHub(s,0);

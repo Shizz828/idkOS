@@ -8,15 +8,21 @@ class LocationSettings {
     unsigned field=0;
     char city[28]{},latitude[18]{},longitude[18]{};
     const char* message="A Auto  H Home  M Manual";
+    const char* unitStatus="";
+    bool unitRequest=false;
 public:
     bool active=false;
-    void open() { active=true; field=0; message="A Auto  H Home  M Manual"; }
+    void open() { active=true; field=0; message="A Auto  H Home  M Manual"; unitStatus=""; unitRequest=false; }
+    // U toggles F/C; main saves it (like Settings > Display) and reports back.
+    bool takeUnitToggle() { bool requested=unitRequest; unitRequest=false; return requested; }
+    void savedUnit(bool ok) { unitStatus=ok?"saved":"save failed"; }
     void cancel() { active=false; }
     template<typename Service>
     void input(const InputEvent& e,Service& service) {
         if(!field) {
             for(const char* c=e.text;*c;++c) {
-                if(*c=='m' || *c=='M') { field=1; city[0]=latitude[0]=longitude[0]=0; message="City/state; Enter advances"; }
+                if(*c=='u' || *c=='U') unitRequest=true;
+                else if(*c=='m' || *c=='M') { field=1; city[0]=latitude[0]=longitude[0]=0; message="City/state; Enter advances"; }
                 else if(*c=='a' || *c=='A' || *c=='h' || *c=='H') {
                     WeatherLocation home;
                     if(service.configureLocation((*c=='a'||*c=='A')?LocationMode::Auto:LocationMode::Home,home)) active=false;
@@ -47,7 +53,10 @@ public:
             const char* mode=state.locationMode==LocationMode::Auto?"AUTO (IP approximate)":state.locationMode==LocationMode::Home?"HOME":"MANUAL";
             text(6,34,mode,1,theme::Primary); text(6,50,state.location.label);
             text(6,72,"A Auto  H Home  M Manual");
-            text(6,94,"Home/fallback saved locally"); text(6,126,"Esc back"); return;
+            text(6,94,"Home/fallback saved locally");
+            char units[40]; snprintf(units,sizeof(units),"U Units: %s  %s",celsiusTemperature()?"Celsius (C)":"Fahrenheit (F)",unitStatus);
+            text(6,110,units,1,!strcmp(unitStatus,"save failed")?theme::Error:theme::Primary);
+            text(6,126,"Esc back"); return;
         }
         text(6,32,field==1?"> City/state":"City/state",1,theme::Primary); text(6,43,city);
         text(6,58,field==2?"> Latitude":"Latitude",1,theme::Primary); text(6,69,latitude);

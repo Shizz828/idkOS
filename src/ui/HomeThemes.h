@@ -43,8 +43,8 @@ inline HomeInfo homeInfo(time_t now,const WeatherSnapshot& w){
         snprintf(info.shortDate,sizeof info.shortDate,"%s %s %d, %d",day,month,local.tm_mday,local.tm_year+1900);
     } else { strcpy(info.clock,"--:--");strcpy(info.utc,"UTC --:--");strcpy(info.date,"Date: not set");strcpy(info.shortDate,"Date not set"); }
     if(w.weather.valid){
-        info.weatherValid=true;info.weatherCode=w.weather.code;info.degrees=int(lroundf(w.weather.temperature));
-        snprintf(info.temperature,sizeof info.temperature,"%dF",int(lroundf(w.weather.temperature)));
+        info.weatherValid=true;info.weatherCode=w.weather.code;info.degrees=shownDegrees(w.weather.temperature);
+        snprintf(info.temperature,sizeof info.temperature,"%d%s",info.degrees,temperatureUnit());
         strncpy(info.condition,condition(w.weather.code),sizeof info.condition-1);
         info.cached=!w.online || w.weatherFailed || stale(w.weather.updatedAt,now);
         memcpy(info.location,w.location.label,strnlen(w.location.label,sizeof info.location-1));
@@ -180,9 +180,9 @@ inline void drawMetroHome(const HomeInfo& info,int selected,unsigned selectedApp
     if(info.weatherValid){
         const uint16_t ink=info.cached?homeColors::Muted:theme::Content;
         drawWeatherIcon(144,30,info.weatherCode,info.hour>=0 && (info.hour<6 || info.hour>=18));
-        // "52°F": number, a small degree ring, then F.
+        // "52°F" / "11°C": number, a small degree ring, then F.
         char deg[8];snprintf(deg,sizeof deg,"%d",info.degrees);s.setTextSize(2);const int w=s.textWidth(deg);
-        text(162,20,deg,2,ink);d.drawCircle(162+w+1,22,2,ink);text(162+w+5,20,"F",2,ink);
+        text(162,20,deg,2,ink);d.drawCircle(162+w+1,22,2,ink);text(162+w+5,20,temperatureUnit(),2,ink);
         char shown[14];clipText(shown,sizeof shown,info.cached?"cached":info.condition,13);text(162,38,shown,1,info.cached?homeColors::Muted:theme::Primary);
         drawPin(135,48,theme::Primary);char place[16];clipText(place,sizeof place,info.location,15);text(143,50,place,1,theme::Content);
     } else centerText(182,34,"Weather --",1,homeColors::Muted);

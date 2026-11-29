@@ -32,10 +32,10 @@ inline void drawIdleBoard(const StatusState& status,const WeatherSnapshot& weath
     text(6,70,"WEATHER",1,theme::RouteSettings);
     char summary[28];uint16_t weatherColor=theme::Attention;
     if(weather.weather.valid && isfinite(weather.weather.temperature)){
-        snprintf(summary,sizeof(summary),"%dF %.18s",int(lroundf(weather.weather.temperature)),condition(weather.weather.code));
+        snprintf(summary,sizeof(summary),"%d%s %.18s",shownDegrees(weather.weather.temperature),temperatureUnit(),condition(weather.weather.code));
         bool cached=!status.online || weather.weatherFailed || stale(weather.weather.updatedAt,epoch);
         weatherColor=cached?theme::Attention:theme::Success;
-        if(cached)snprintf(summary,sizeof(summary),"%dF CACHED",int(lroundf(weather.weather.temperature)));
+        if(cached)snprintf(summary,sizeof(summary),"%d%s CACHED",shownDegrees(weather.weather.temperature),temperatureUnit());
     }else snprintf(summary,sizeof(summary),"UNAVAILABLE");
     if(weather.alerts.known && weather.alerts.count && !weather.alertsFailed && status.online &&
        !stale(weather.alerts.updatedAt,epoch) && (!weather.alerts.earliestExpiry || epoch<weather.alerts.earliestExpiry)){

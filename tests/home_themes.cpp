@@ -38,6 +38,18 @@ int main(){
         }
     }
     twelveHourClock()=false;
+    // Temperature unit applies to every theme: 77F shows as 25C, never mixed.
+    // Themes print "77F Clear" or "77" + ring + "F"; station letters already include C.
+    auto count=[](const char* t){int n=0;for(const auto& p:printed())if(p.text==t)++n;return n;};
+    WeatherSnapshot warm=w;warm.weather.temperature=77;
+    for(HomeTheme t:themes){
+        celsiusTemperature()=false;drawHomeTheme(t,nov10,warm,0);
+        const int cs=count("C"),fs=count("F");
+        assert((showsPart("77F") || (shows("77") && fs==1)) && !showsPart("25C") && !shows("25"));
+        celsiusTemperature()=true;drawHomeTheme(t,nov10,warm,0);
+        assert((showsPart("25C") || (shows("25") && count("C")==cs+1)) && !showsPart("77") && !count("F") && !showsPart("25F"));
+    }
+    celsiusTemperature()=false;
     // Station letters: C W C T C S, the orange one is Calendar; each centred in its circle.
     const char letters[]="CWCTCS";
     assert(HomeOrder[4]==CalendarIndex && HomeStations[4].color==theme::RouteCalendar && HomeStations[4].letter=='C' && !strcmp(HomeStations[4].name,"CALENDAR"));

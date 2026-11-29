@@ -18,6 +18,7 @@
 #include "core/AppRegistry.h"
 #include "ui/Screen.h"
 #include "apps/WeatherHub.h"
+#include "core/TimeZoneRules.h"
 #include "apps/WifiSetup.h"
 #include "services/WeatherService.h"
 #include "services/CryptoService.h"
@@ -160,7 +161,9 @@ void setup() {
     M5Cardputer.Display.setRotation(1);
     M5Cardputer.Display.setTextWrap(false);
     Preferences displayPrefs;
-    if(displayPrefs.begin("spark-display",true)){settings.brightness=displayPrefs.getUChar("brightness",100);loadClockFormat(displayPrefs);displayPrefs.end();}
+    if(displayPrefs.begin("spark-display",true)){settings.brightness=displayPrefs.getUChar("brightness",100);loadClockFormat(displayPrefs);loadTemperatureUnit(displayPrefs);displayPrefs.end();}
+    // Local time must be correct before any clock, Calendar or reminder reads it, even offline.
+    Preferences timePrefs; if(timePrefs.begin(TimeZoneNamespace,true)){loadTimeZone(timePrefs);timePrefs.end();} else applyTimeZone(DefaultTimeZone);
     Preferences homePrefs;
     if(homePrefs.begin(HomeThemeNamespace,true)){loadHomeTheme(homePrefs);homePrefs.end();}
     if(settings.brightness<20)settings.brightness=20;
@@ -409,6 +412,7 @@ void loop() {
         }
     } else if(nav.active==SettingsIndex && locationSettings.active) {
         locationSettings.input(e,weatherService); if(e.changed || e.text[0] || e.enter || e.save || e.erase || e.up || e.down) dirty=true;
+        if(locationSettings.takeUnitToggle()){Preferences prefs;bool ok=false;if(prefs.begin("spark-display",false)){ok=saveTemperatureUnit(prefs,!celsiusTemperature());prefs.end();}locationSettings.savedUnit(ok);dirty=true;}
     } else if (diagnostics) {
         if (e.up) lastKey="UP";
         if (e.down) lastKey="DOWN";

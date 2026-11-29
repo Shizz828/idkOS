@@ -13,6 +13,7 @@
 #include <esp_sntp.h>
 #include <esp_wifi.h>
 #include "../core/SystemTime.h"
+#include "../core/TimeZoneRules.h"
 #include "../core/PowerPolicy.h"
 #include "../core/UiHealth.h"
 namespace spark {
@@ -32,11 +33,11 @@ static WeatherFault faultFor(const HttpResult& result,int16_t& code) {
     default: return WeatherFault::Data;
     }
 }
-static bool getForecast(const WeatherLocation& location,int64_t now, WeatherData& output, char* error, size_t errorSize, WeatherFault& fault, int16_t& faultCode) {
+static bool getForecast(const WeatherLocation& location,int64_t now, WeatherData& output, char* zone, size_t zoneSize, char* error, size_t errorSize, WeatherFault& fault, int16_t& faultCode) {
     DynamicJsonDocument filter(2048), doc(0);
     fault=WeatherFault::None; faultCode=0;
     if(filter.capacity()==0) { snprintf(error,errorSize,"Weather memory low"); fault=WeatherFault::Memory; return false; }
-    filter["utc_offset_seconds"]=true;
+    filter["utc_offset_seconds"]=true; filter["timezone"]=true;
     filter["current"]=true; filter["current_units"]=true;
     filter["daily"]["temperature_2m_max"]=true; filter["daily"]["temperature_2m_min"]=true;
     filter["hourly"]["time"]=true; filter["hourly"]["temperature_2m"]=true; filter["hourly"]["weather_code"]=true;
@@ -44,7 +45,7 @@ static bool getForecast(const WeatherLocation& location,int64_t now, WeatherData
     String url=String(coords)+ForecastSuffix;
     HttpResult result=fetchJson(url.c_str(),doc,filter.as<JsonVariantConst>(),error,errorSize,49152,nullptr,nullptr,16384);
     if(!result.ok) { fault=faultFor(result,faultCode); return false; }
-    if(!parseWeather(doc.as<JsonVariantConst>(),now,output)) { snprintf(error,errorSize,"Weather fields invalid"); fault=WeatherFault::Data; return false; }
+    if(!parseWeather(doc.as<JsonVariantConst>(),now,output,zone,zoneSize)) { snprintf(error,errorSize,"Weather fields invalid"); fault=WeatherFault::Data; return false; }
     return true;
 }
 static bool getAlerts(const WeatherLocation& location,int64_t now, AlertData& output, char* error, size_t errorSize) {
@@ -200,7 +201,8 @@ void WeatherService::run() {
     else WiFi.begin(); // Legacy driver credentials remain a fallback.
     memset(initialPassword,0,sizeof(initialPassword));
     sntp_set_time_sync_notification_cb([](struct timeval*) { systemTimeSynchronized().store(true); });
-    configTzTime("EST5EDT,M3.2.0/2,M11.1.0/2","pool.ntp.org","time.nist.gov");
+    // setup() already applied the saved zone; keep it while starting SNTP.
+    configTzTime(activeTimeZone(),"pool.ntp.org","time.nist.gov");
     RefreshSchedule forecast, alerts;
     uint32_t lastReconnect=millis(),geoDue=0; String geoNetwork;
     bool radioStopped=false;
@@ -353,8 +355,15 @@ void WeatherService::run() {
                 HttpMemoryLease memory;
                 if(memory){
                     state.busy=true; snprintf(state.status,sizeof(state.status),"Updating weather"); publish(state);
-                    WeatherData next;
-                    bool ok=getForecast(target,time(nullptr),next,state.status,sizeof(state.status),state.weatherFault,state.weatherFaultCode);
+                    WeatherData next; char zone[40]{};
+                    bool ok=getForecast(target,time(nullptr),next,zone,sizeof(zone),state.status,sizeof(state.status),state.weatherFault,state.weatherFaultCode);
+                    // Follow the forecast location's zone; write NVS only when the rule changes.
+                    char rule[TimeZoneRuleSize];
+                    if(ok && timeZoneRule(zone,next.utcOffset,rule,sizeof(rule)) && strcmp(rule,activeTimeZone())) {
+                        applyTimeZone(rule);
+                        Preferences prefs; bool saved=prefs.begin(TimeZoneNamespace,false) && saveTimeZone(prefs,rule); prefs.end();
+                        Serial.printf("[time] zone=%s rule=%s saved=%d\n",zone,rule,int(saved));
+                    }
                     forecast.finish(millis(),ok); state.weatherFailed=!ok;
                     if(ok) { if(!sameLocation(state.location,target)) state.alerts=AlertData{}; state.location=target; state.weather=next; state.fromDisk=false; state.cacheWriteFailed=!saveCache(state); snprintf(state.status,sizeof(state.status),"Weather updated"); }
                     state.busy=false; publish(state);

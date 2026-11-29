@@ -105,6 +105,8 @@ V1 includes:
 - Current conditions
 - Temperature
 - Location-based weather
+- Fahrenheit or Celsius (**Settings → Location → U**)
+- Clock, Calendar and reminders follow the weather location's time zone, including daylight saving time
 - Persistent Wi-Fi configuration
 
 Weather uses the network configured through idkOS Settings.

@@ -7,8 +7,10 @@ inline bool numeric(JsonVariantConst v, float low, float high, float& out) {
     if(!v.is<float>()) return false;
     out=v.as<float>(); return isfinite(out) && out>=low && out<=high;
 }
+inline void compactText(const char* input, char* output, size_t size);
 inline bool validCode(int code) { return strcmp(condition(code),"Unknown")!=0; }
-inline bool parseWeather(JsonVariantConst root, int64_t now, WeatherData& out) {
+// zone (optional) receives Open-Meteo's IANA time zone name, e.g. "Europe/London".
+inline bool parseWeather(JsonVariantConst root, int64_t now, WeatherData& out, char* zone=nullptr, size_t zoneSize=0) {
     WeatherData next;
     auto current=root["current"];
     if(now<ClockMinimum || !current.is<JsonObjectConst>() ||
@@ -53,6 +55,10 @@ inline bool parseWeather(JsonVariantConst root, int64_t now, WeatherData& out) {
         }
     }
     if(n!=4) return false;
+    if(zone && zoneSize) {
+        const char* name=root["timezone"] | "";
+        zone[0]=0; if(strlen(name)<zoneSize) compactText(name,zone,zoneSize);
+    }
     next.valid=true; out=next; return true;
 }
 // NWS ISO8601 timestamps include Z or an explicit numeric UTC offset.

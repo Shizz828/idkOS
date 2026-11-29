@@ -5,6 +5,7 @@
 using namespace spark;
 static const int64_t Now=1704067200;
 static const char* fixture=R"json({
+ "timezone":"Europe/London",
  "current_units":{"temperature_2m":"°F","wind_speed_10m":"mp/h"},
  "current":{"time":1704067200,"temperature_2m":52,"apparent_temperature":50,"relative_humidity_2m":68,"weather_code":3,"wind_speed_10m":8,"wind_direction_10m":270},
  "daily":{"temperature_2m_max":[56,58],"temperature_2m_min":[38,39]},
@@ -26,6 +27,12 @@ int main() {
  WeatherData w; assert(parseWeather(doc.as<JsonVariantConst>(),Now,w));
  assert(w.valid && w.dailyValid && w.temperature==52 && w.feelsLike==50);
  assert(w.hours[0].time==Now+3600 && w.hours[3].time==Now+14400);
+ { // The forecast's IANA zone name is returned for the clock; too long or missing gives "".
+  char zone[40]; WeatherData z; assert(parseWeather(doc.as<JsonVariantConst>(),Now,z,zone,sizeof(zone)) && !strcmp(zone,"Europe/London"));
+  char tiny[8]; assert(parseWeather(doc.as<JsonVariantConst>(),Now,z,tiny,sizeof(tiny)) && !tiny[0]);
+  DynamicJsonDocument copy(8192); copy=doc; copy.remove("timezone");
+  assert(parseWeather(copy.as<JsonVariantConst>(),Now,z,zone,sizeof(zone)) && !zone[0]);
+ }
  assert(!strcmp(windCompass(270),"W")); assert(!strcmp(windCompass(359),"N"));
  assert(!strcmp(windCompass(225),"SW")); assert(!strcmp(windCompass(90),"E"));
  for(int i=0;i<360;++i) assert(windCompass(i)[0]);

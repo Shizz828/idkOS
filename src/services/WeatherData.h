@@ -5,6 +5,7 @@
 #include <time.h>
 #include "../core/WifiProgress.h"
 #include "../core/ClockFormat.h"
+#include "../core/TemperatureUnit.h"
 #include "../core/WeatherLocation.h"
 namespace spark {
 constexpr uint32_t WeatherRefreshMs=600000, WeatherRetryMs=30000;

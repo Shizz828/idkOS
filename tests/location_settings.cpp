@@ -22,4 +22,10 @@ int main() {
     form.cancel(); form.open(); type(form,service,"m"); type(form,service,"Invalid",true);
     type(form,service,"91",true); type(form,service,"0",true);
     assert(form.active && service.calls==calls); form.draw(state);
+    // U requests a unit toggle without leaving the screen or touching the location.
+    form.cancel(); form.open(); calls=service.calls; assert(!form.takeUnitToggle());
+    type(form,service,"u"); assert(form.active && service.calls==calls && form.takeUnitToggle() && !form.takeUnitToggle());
+    type(form,service,"U"); assert(form.takeUnitToggle());
+    form.savedUnit(false); form.draw(state); form.savedUnit(true); form.draw(state);
+    form.open(); type(form,service,"m"); type(form,service,"Utica",true); assert(!form.takeUnitToggle()); // typed text, not a command
 }
