@@ -140,6 +140,8 @@ This makes idkOS useful as a small remote terminal for:
 - development machines
 - other SSH-enabled devices
 
+The Host/IP field is checked before connecting or saving, so a typo such as `192.168.1.` or `server..local` is caught right away with a clear message.
+
 ---
 
 ### Calendar

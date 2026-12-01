@@ -38,6 +38,29 @@ int main(){
  assert(retry.connects==1 && retry.password=="test-secret");
  Preferences::data().clear();
  }
+ {
+ // Invalid Host/IP: no connect, no save, editor stays on Host/IP with other fields kept.
+ Preferences::data().clear();
+ SshApp form;Service svc;form.open(svc);
+ InputEvent up;up.up=true;form.input(up,svc,true);type(form,svc,"Lab");InputEvent down;down.down=true;form.input(down,svc,true);
+ type(form,svc,"192.168.1.");enter(form,svc);enter(form,svc);type(form,svc,"qcuser");enter(form,svc);type(form,svc,"test-secret");enter(form,svc);
+ form.draw();assert(!svc.connects && shown("Invalid IP address") && shown("Lab") && shown("qcuser"));
+ InputEvent save;save.save=true;form.input(save,svc,true);form.draw();assert(shown("Invalid IP address") && !shown("Profile saved"));
+ {SshProfiles stored;assert(stored.begin() && !stored.count());}
+ InputEvent erase;erase.erase=true;form.input(erase,svc,true);type(form,svc,".100");form.input(save,svc,true);form.draw();assert(shown("Profile saved"));
+ // Field is still Host/IP after the fix, so Enter walks to the password, which a rejection left in place.
+ for(unsigned i=0;i<4;++i)enter(form,svc);
+ assert(svc.connects==1 && !strcmp(svc.state.profile.host,"192.168.1.100") && svc.password=="test-secret");
+ // A hostname error uses the hostname message.
+ SshApp named;Service other;named.open(other); // "Lab" is saved, so this opens the list; N starts a new profile
+ InputEvent n;sshCopy(n.text,"n",sizeof(n.text));named.input(n,other,true);named.input(down,other,true);
+ type(named,other,"server..local");enter(named,other);enter(named,other);type(named,other,"u");enter(named,other);enter(named,other);
+ named.draw();assert(!other.connects && shown("Enter a valid host"));
+ // A profile saved by an older build with a bad host still loads (and other profiles survive).
+ Preferences::data().clear();SshProfiles legacy;legacy.begin();SshProfile old;strcpy(old.name,"Old");strcpy(old.host,"server..local");strcpy(old.user,"u");assert(legacy.put(old));
+ SshProfiles reload;assert(reload.begin() && reload.count()==1 && !strcmp(reload.at(0).host,"server..local"));
+ Preferences::data().clear();
+ }
  Preferences::data().clear();SshApp app;Service service;app.open(service);app.draw();assert(shown("Host/IP:"));
  type(app,service,"linux.example");enter(app,service);enter(app,service);type(app,service,"student");enter(app,service);type(app,service,"test-secret");app.draw();assert(!shown("test-secret") && shown("***********"));
  enter(app,service,false);app.draw();assert(shown("Wi-Fi unavailable") && !service.connects);

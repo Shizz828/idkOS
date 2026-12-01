@@ -21,6 +21,39 @@ inline bool validSshProfile(const SshProfile& p,bool named=false) {
     for(const char* c=p.name;*c;++c)if(uint8_t(*c)<32 || uint8_t(*c)>126)return false;
     return true;
 }
+// Form check for Host/IP; nullptr means usable, else a short on-screen error.
+// Digits and dots only = IPv4: exactly 4 parts, 0-255, no leading zeros.
+// Otherwise a hostname: letters, digits, '-' and '_', in non-empty labels that
+// do not start or end with '-'. IPv6 literals are not supported.
+inline const char* sshHostError(const char* host) {
+    if(!host[0])return "Host/IP is required";
+    bool numeric=true;
+    for(const char* c=host;*c;++c)if(!((*c>='0'&&*c<='9')||*c=='.'))numeric=false;
+    if(numeric){
+        unsigned parts=0,digits=0,value=0;
+        for(const char* c=host;;++c){
+            if(*c=='.'||!*c){
+                if(!digits || parts==4)return "Invalid IP address";
+                ++parts;if(!*c)break;
+                digits=value=0;continue;
+            }
+            if(digits && !value)return "Invalid IP address"; // leading zero
+            value=value*10+unsigned(*c-'0');
+            if(++digits>3 || value>255)return "Invalid IP address";
+        }
+        return parts==4?nullptr:"Invalid IP address";
+    }
+    const char* label=host;
+    for(const char* c=host;;++c){
+        if(*c=='.'||!*c){
+            if(c==label || *label=='-' || c[-1]=='-')return "Enter a valid host";
+            if(!*c)break;
+            label=c+1;continue;
+        }
+        if(!((*c>='a'&&*c<='z')||(*c>='A'&&*c<='Z')||(*c>='0'&&*c<='9')||*c=='-'||*c=='_'))return "Enter a valid host";
+    }
+    return nullptr;
+}
 inline void normalizeSshHost(char* host) {for(;*host;++host)if(*host>='A'&&*host<='Z')*host+=32;}
 enum class SshPhase : uint8_t { Idle,Connecting,Handshake,Verify,Authenticating,Opening,Connected,Disconnected,Failed };
 inline bool sshActive(SshPhase phase) {return phase>=SshPhase::Connecting && phase<=SshPhase::Connected;}

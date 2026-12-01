@@ -16,6 +16,13 @@ class SshApp {
     bool readProfile(){
         if(!sshPort(port,profile.port)){say("Port must be 1-65535");return false;}
         normalizeSshHost(profile.host);
+        if(const char* error=sshHostError(profile.host)){
+            say(error);field=1; // stay in the form on Host/IP; other fields keep their values
+#if defined(ARDUINO)
+            Serial.printf("[ssh-form] host rejected host_len=%u\n",unsigned(strlen(profile.host)));
+#endif
+            return false;
+        }
         if(!validSshProfile(profile)){
             if(!profile.host[0]){say("Host/IP is required");field=1;}
             else if(!profile.user[0]){say("Username is required");field=3;}
