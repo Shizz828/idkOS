@@ -176,11 +176,12 @@ void WeatherService::taskEntry(void* context) { static_cast<WeatherService*>(con
 void WeatherService::run() {
     WeatherSnapshot state;
     LocationConfig locations=loadLocations();
-    WeatherLocation target=locations.mode==LocationMode::Auto?locations.last:locations.mode==LocationMode::Home?locations.home:locations.manual;
-    state.locationMode=locations.mode;
+    WeatherLocation target;
     KnownNetworks networks; networks.begin(); state.knownNetworks=networks.count(); networks.names(state.knownSsids);
     Credentials accepted; bool rememberPending=false;
-    loadCache(state); publish(state);
+    // The saved location decides; a cache saved for another place is dropped, not relabeled.
+    loadCache(state); showLocation(state,locations); target=state.location; publish(state);
+    Serial.printf("[weather] location mode=%u ready=%u '%s'\n",unsigned(locations.mode),unsigned(state.hasLocation),state.location.label);
     WiFi.onEvent([](WiFiEvent_t event,WiFiEventInfo_t info) {
         if(event==ARDUINO_EVENT_WIFI_STA_DISCONNECTED && info.wifi_sta_disconnected.reason!=8)
             disconnectReason.store(info.wifi_sta_disconnected.reason);
@@ -282,8 +283,9 @@ void WeatherService::run() {
             locations.mode=command.mode;
             if(command.mode==LocationMode::Manual) locations.manual=command.location;
             if(command.saveHome) { locations.home=command.location; locations.mode=LocationMode::Home; }
-            target=locations.mode==LocationMode::Auto?locations.last:locations.mode==LocationMode::Home?locations.home:locations.manual;
-            state.locationMode=locations.mode; saveLocations(locations); geoDue=0; forecast=RefreshSchedule{}; alerts=RefreshSchedule{}; publish(state);
+            showLocation(state,locations); target=state.location;
+            saveLocations(locations); geoDue=0; forecast=RefreshSchedule{}; alerts=RefreshSchedule{}; publish(state);
+            Serial.printf("[weather] location mode=%u ready=%u '%s'\n",unsigned(locations.mode),unsigned(state.hasLocation),state.location.label);
         } else if(!command.networkAction && command.ssid[0]) {
             retry.reset();
             accepted=command; rememberPending=true;
@@ -346,12 +348,22 @@ void WeatherService::run() {
                     geoNetwork=WiFi.SSID(); geoDue=ms+21600000;
                     WeatherLocation found;
                     if(autoLocation(found)) {
-                        if(!sameLocation(target,found)) { forecast=RefreshSchedule{}; alerts=RefreshSchedule{}; }
-                        target=locations.last=found; saveLocations(locations);
+                        if(!state.hasLocation || !sameLocation(target,found)) { forecast=RefreshSchedule{}; alerts=RefreshSchedule{}; }
+                        locations.last=found; saveLocations(locations);
+                        showLocation(state,locations); target=state.location; publish(state);
+                    } else if(!autoFound(locations)) {
+                        // Nothing found yet: try again in a minute instead of in six hours.
+                        geoDue=ms+60000; snprintf(state.status,sizeof(state.status),"Location failed; L"); publish(state);
                     }
                 }
             }
-            if(forecast.ready(millis())) {
+            if(!state.hasLocation) {
+                // No real place yet: fetch nothing rather than a stand-in city.
+                const char* waiting=locations.mode==LocationMode::Auto?(autoFound(locations)?"":"Finding location"):"Home not set; L";
+                if(*waiting && strcmp(state.status,waiting) && strcmp(state.status,"Location failed; L")) {
+                    snprintf(state.status,sizeof(state.status),"%s",waiting); publish(state);
+                }
+            } else if(forecast.ready(millis())) {
                 HttpMemoryLease memory;
                 if(memory){
                     state.busy=true; snprintf(state.status,sizeof(state.status),"Updating weather"); publish(state);
@@ -369,7 +381,7 @@ void WeatherService::run() {
                     state.busy=false; publish(state);
                 }
             }
-            if(WiFi.status()==WL_CONNECTED && alerts.ready(millis())) {
+            if(state.hasLocation && WiFi.status()==WL_CONNECTED && alerts.ready(millis())) {
                 HttpMemoryLease memory;
                 if(memory){
                     state.busy=true; publish(state);

@@ -104,7 +104,7 @@ V1 includes:
 
 - Current conditions
 - Temperature
-- Location-based weather
+- Location-based weather: Auto (approximate, from your internet connection), a city you enter (**Settings → Location → M**), or a saved Home (**Ctrl+S** while entering a city). A city you choose always wins over Auto.
 - Fahrenheit or Celsius (**Settings → Location → U**)
 - Clock, Calendar and reminders follow the weather location's time zone, including daylight saving time
 - Persistent Wi-Fi configuration

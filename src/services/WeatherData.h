@@ -7,6 +7,7 @@
 #include "../core/ClockFormat.h"
 #include "../core/TemperatureUnit.h"
 #include "../core/WeatherLocation.h"
+#include <string.h>
 namespace spark {
 constexpr uint32_t WeatherRefreshMs=600000, WeatherRetryMs=30000;
 constexpr int64_t ClockMinimum=1704067200;
@@ -35,8 +36,11 @@ struct WeatherSnapshot {
     unsigned nearbyCount=0;
     uint32_t scanRevision=0;
     bool scanning=false,scanFailed=false;
-    WeatherLocation location;
+    WeatherLocation location;   // The place the weather below is for (see showLocation).
     LocationMode locationMode=LocationMode::Auto;
+    bool hasLocation=true;      // False: the mode has no real place yet (Auto not found, Home not saved).
+    bool homeSaved=false;       // H in the location form needs a saved Home.
+    char homeLabel[28]{};
     unsigned knownNetworks=0;
     char knownSsids[5][33]{};
     bool networkSaveFailed=false;
@@ -49,6 +53,26 @@ struct WeatherSnapshot {
     char status[40]="Starting weather";
     uint32_t revision=0;
 };
+// Points the snapshot at the saved location (Home and Weather both draw s.location).
+// Weather fetched for another place is dropped, never shown under this place's name;
+// the same coordinates keep their weather and take the new label. Returns hasLocation.
+inline bool showLocation(WeatherSnapshot& s,const LocationConfig& c) {
+    WeatherLocation target;
+    s.hasLocation=activeLocation(c,target);
+    s.locationMode=c.mode; s.homeSaved=homeSaved(c);
+    strlcpy(s.homeLabel,s.homeSaved?c.home.label:"",sizeof(s.homeLabel));
+    if(!s.hasLocation) {
+        target=WeatherLocation{};
+        strlcpy(target.label,c.mode==LocationMode::Auto?"Finding location":"Home not set",sizeof(target.label));
+        target.country[0]=0;
+    }
+    if(!s.hasLocation || !sameLocation(s.location,target) || strcmp(s.location.country,target.country)) {
+        s.weather=WeatherData{}; s.alerts=AlertData{}; s.fromDisk=false; s.weatherFailed=s.alertsFailed=false;
+        s.weatherFault=WeatherFault::None; s.weatherFaultCode=0;
+    }
+    s.location=target;
+    return s.hasLocation;
+}
 struct RefreshSchedule {
     bool scheduled=false;
     uint32_t due=0;

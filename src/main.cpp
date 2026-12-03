@@ -411,7 +411,7 @@ void loop() {
             settings.openWifi();nav.selected=SettingsIndex;nav.open();dirty=true;
         }
     } else if(nav.active==SettingsIndex && locationSettings.active) {
-        locationSettings.input(e,weatherService); if(e.changed || e.text[0] || e.enter || e.save || e.erase || e.up || e.down) dirty=true;
+        locationSettings.input(e,weatherService,weatherCache); if(e.changed || e.text[0] || e.enter || e.save || e.erase || e.up || e.down) dirty=true;
         if(locationSettings.takeUnitToggle()){Preferences prefs;bool ok=false;if(prefs.begin("spark-display",false)){ok=saveTemperatureUnit(prefs,!celsiusTemperature());prefs.end();}locationSettings.savedUnit(ok);dirty=true;}
     } else if (diagnostics) {
         if (e.up) lastKey="UP";

@@ -18,14 +18,15 @@ public:
     void savedUnit(bool ok) { unitStatus=ok?"saved":"save failed"; }
     void cancel() { active=false; }
     template<typename Service>
-    void input(const InputEvent& e,Service& service) {
+    void input(const InputEvent& e,Service& service,const WeatherSnapshot& state) {
         if(!field) {
             for(const char* c=e.text;*c;++c) {
                 if(*c=='u' || *c=='U') unitRequest=true;
                 else if(*c=='m' || *c=='M') { field=1; city[0]=latitude[0]=longitude[0]=0; message="City/state; Enter advances"; }
+                else if((*c=='h' || *c=='H') && !state.homeSaved) message="No Home yet: M, then Ctrl+S";
                 else if(*c=='a' || *c=='A' || *c=='h' || *c=='H') {
-                    WeatherLocation home;
-                    if(service.configureLocation((*c=='a'||*c=='A')?LocationMode::Auto:LocationMode::Home,home)) active=false;
+                    WeatherLocation unused; // Auto and Home use the saved places, not this one.
+                    if(service.configureLocation((*c=='a'||*c=='A')?LocationMode::Auto:LocationMode::Home,unused)) active=false;
                     else message="Location setup busy; retry";
                 }
             }
@@ -51,9 +52,10 @@ public:
         frame("LOCATION");
         if(!field) {
             const char* mode=state.locationMode==LocationMode::Auto?"AUTO (IP approximate)":state.locationMode==LocationMode::Home?"HOME":"MANUAL";
-            text(6,34,mode,1,theme::Primary); text(6,50,state.location.label);
+            text(6,34,mode,1,theme::Primary); text(6,46,state.location.label,1,state.hasLocation?theme::Content:theme::Attention);
+            char home[40]; snprintf(home,sizeof(home),"Home: %.24s",state.homeSaved?state.homeLabel:"not saved"); text(6,58,home,1,theme::Primary);
             text(6,72,"A Auto  H Home  M Manual");
-            text(6,94,"Home/fallback saved locally");
+            if(strcmp(message,"A Auto  H Home  M Manual")) text(6,92,message,1,theme::Attention);
             char units[40]; snprintf(units,sizeof(units),"U Units: %s  %s",celsiusTemperature()?"Celsius (C)":"Fahrenheit (F)",unitStatus);
             text(6,110,units,1,!strcmp(unitStatus,"save failed")?theme::Error:theme::Primary);
             text(6,126,"Esc back"); return;

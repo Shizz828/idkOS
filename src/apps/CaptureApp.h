@@ -144,7 +144,7 @@ public:
             for(unsigned i=0;i<state.count;++i)if(!strcmp(state.entries[i].id,id)) {const auto& entry=state.entries[i];due=entry.reminderAt;repeat=entry.repeat;if(due)active=entry.reminderActive;break;}
             // An existing reminder keeps every value; a new one starts an hour from now.
             reminder.load(due?due:systemTimeReady(time(nullptr))?time(nullptr)+3600:0,repeat,active);
-            snprintf(message,sizeof(message),"New York time");return;
+            message[0]=0;return; // No time-zone label: times are the device's local time.
         }
         if(confirm==Confirm::Delete) {
             if(!confirmArmed) { if(!e.enterDown && !e.enter) confirmArmed=true; return; }
